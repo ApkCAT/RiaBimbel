@@ -170,9 +170,16 @@ async function doLogin(){const u=$('#u').value.trim().toLowerCase(),p=$('#p').va
  const{error}=await sb.auth.signInWithPassword({email:u+DOM,password:p});
  if(error){login('User atau password salah / belum didaftarkan admin.');return}
  route()}
-async function route(){const{data:{user}}=await sb.auth.getUser();if(!user)return login();
- const{data:pf}=await sb.from('profiles').select('*').eq('id',user.id).single();
- if(!pf){await sb.auth.signOut();return login('Akun belum terdaftar sebagai peserta.')}
+const _to=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),ms))]);
+async function route(){
+ let user=null;
+ try{const r=await _to(sb.auth.getUser(),8000);user=r&&r.data&&r.data.user}
+ catch(e){console.warn('getUser gagal:',e&&e.message||e)}
+ if(!user)return login();
+ let pf=null;
+ try{const r=await _to(sb.from('profiles').select('*').eq('id',user.id).single(),10000);pf=r&&r.data}
+ catch(e){console.warn('profiles gagal:',e&&e.message||e);return login('Gagal terhubung ke server. Periksa internet lalu muat ulang.')}
+ if(!pf){try{await _to(sb.auth.signOut(),4000)}catch(e){}return login('Akun belum terdaftar sebagai peserta.')}
  me={id:user.id,u:pf.username,name:pf.name,role:pf.role};me.role==='admin'?admin():home()}
 async function out(){clearInterval(liveT);await sb.auth.signOut();me=null;login()}
 
@@ -412,5 +419,9 @@ async function newLink(id){if(!confirm('Buat link baru? Link lama langsung tidak
 async function clearLive(id){if(!confirm('Kosongkan daftar livescore sesi ini? Riwayat nilai tidak ikut terhapus.'))return;
   const{error}=await sb.from('attempts').delete().eq('session_id',id);if(error)alert(error.message);admin()}
 
-const LQ=new URLSearchParams(location.search).get('live');LQ?liveView(LQ):route();
+const LQ=new URLSearchParams(location.search).get('live');
+try{LQ?liveView(LQ):route().catch(e=>{console.error(e);login('Terjadi kesalahan saat memuat. Muat ulang halaman.')})}
+catch(e){console.error(e);login('Terjadi kesalahan saat memuat. Muat ulang halaman.')}
+/* jaring pengaman: jika setelah 12 detik layar masih kosong, tampilkan login */
+setTimeout(()=>{if(!A.innerHTML.trim())login('Halaman lambat dimuat. Coba muat ulang (Ctrl+Shift+R).')},12000);
 </script></body></html>
