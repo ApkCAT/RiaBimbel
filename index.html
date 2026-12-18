@@ -165,10 +165,17 @@ function login(m){
  <div class="card"><h1>Selamat datang di <span style="white-space:nowrap">RIA-BIMBEL</span></h1><div class="sub">BIMBEL ONLINE</div>
  <label>User</label><input id="u" autocomplete="username" autocapitalize="none"><label>Password</label><input id="p" type="password" autocomplete="current-password" onkeydown="if(event.key=='Enter')doLogin()">
  <div class="err" id="e">${m||''}</div><button id="lb" onclick="doLogin()" style="width:100%">Masuk</button></div></div>`}
+async function diagSB(){
+ try{const r=await _to(fetch(SB_URL+'/auth/v1/health',{headers:{apikey:SB_KEY}}),8000);
+  if(r.status===200)return 'Server Supabase merespons (OK), tetapi login tertahan di browser. Tutup semua tab situs ini lalu coba lagi, atau pakai Incognito.';
+  return 'Server Supabase membalas status '+r.status+'. Periksa API key dan status proyek di dashboard Supabase.'}
+ catch(e){return 'Tidak bisa menghubungi Supabase ('+(e&&e.message||'error')+'). Kemungkinan proyek sedang dijeda (paused) atau internet bermasalah.'}}
 async function doLogin(){const u=$('#u').value.trim().toLowerCase(),p=$('#p').value;if(!u||!p)return $('#e').textContent='User dan password wajib diisi.';
  $('#lb').disabled=true;$('#e').textContent='Memeriksa...';
- const{error}=await sb.auth.signInWithPassword({email:u+DOM,password:p});
- if(error){login('User atau password salah / belum didaftarkan admin.');return}
+ let res;
+ try{res=await _to(sb.auth.signInWithPassword({email:u+DOM,password:p}),15000)}
+ catch(x){const m=await diagSB();login(m);return}
+ if(res&&res.error){login('User atau password salah / belum didaftarkan admin.');return}
  route()}
 const _to=(p,ms)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),ms))]);
 async function route(){
